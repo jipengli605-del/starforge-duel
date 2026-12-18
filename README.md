@@ -1,5 +1,11 @@
 # Starforge Duel
 
+[![make.fun](https://make.fun/badge/best-card-game-20261218-0000.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
+![rank](https://make.fun/badge/best-card-game-20261218-0000/jipengli605-del/starforge-duel/rank.svg)
+![reward](https://make.fun/badge/best-card-game-20261218-0000/jipengli605-del/starforge-duel/reward.svg)
+
+Entry for [Make the best card game](https://make.fun/bounty/best-card-game-20261218-0000) on make.fun.
+
 An original, complete card game that plays offline in a desktop browser from static files.
 No network requests, no dependencies, no build step.
 
