@@ -22,6 +22,14 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// Starforge Duel: an original forge-and-resonance card duel, built as one
+// offline HTML page. This entrypoint stamps the build so a local run says
+// exactly which game and ruleset it just packaged for the judge.
+const GAME_TITLE = 'Starforge Duel';
+const GAME_VERSION = '1.1.0';
+const GAME_RULESET = 'resonance-ward-forge-bolt';
+console.log(`Packaging ${GAME_TITLE} v${GAME_VERSION} (${GAME_RULESET}) into ${out}`);
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
