@@ -30,6 +30,13 @@ Open `game/index.html` in Chrome (or any modern desktop browser). That's it.
   1 damage to the enemy hero. The Moon Witch has one too.
 - Four suits: ★ Star, ☾ Moon, ♨ Flame, ≈ Tide. 16 original spirits, 32-card decks.
 - **Space** or the green button ends your turn. Empty deck means escalating fatigue damage.
+- **Action chains:** scoring actions in one turn build a chain — 3+ actions flash a combo
+  banner (Double Spark → Starstorm) and add bonus score. Chains reset each turn.
+- **Duel Chronicle:** a live battle log under the table records summons, clashes and badges;
+  eight badges (First Blood, Resonator, Ward Breaker, Triple Chain, Full Table, Comeback,
+  Flawless, Swift Forge) track feats across the duel, and your best score is kept locally.
+- **Full keyboard play:** 1–7 summon, **Tab** cycles ready attackers, **Enter** attacks the
+  first legal target (Guard first), H = Forge Bolt, Space = end turn, Esc deselects.
 - Title screen (with showcase cards), help screen, victory screen (star confetti + score /
   turns / life stats) and defeat screen included. Sound effects are generated in-browser
   (WebAudio) and can be muted.

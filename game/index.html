@@ -248,6 +248,39 @@
   .dmg-pop.heal{color:#5ee88a}.dmg-pop.buff{color:#ffd95e;font-size:25px}
   @keyframes pop{0%{opacity:0;margin-top:14px}25%{opacity:1}100%{opacity:0;margin-top:-38px}}
   .hint{text-align:center;color:#93a5d8;font-size:13.5px;margin-top:7px}
+  /* ---------- combo / chronicle / achievements (added in fix-up session) ---------- */
+  #combo-banner{position:fixed;top:84px;left:50%;transform:translateX(-50%) translateY(-8px);
+    z-index:30;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;
+    font-size:21px;font-weight:900;letter-spacing:1.5px;color:#ffe9a8;
+    text-shadow:0 0 18px rgba(255,190,80,.85),0 3px 8px rgba(0,0,0,.6)}
+  #combo-banner.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #combo-banner small{display:block;text-align:center;font-size:12.5px;letter-spacing:2.5px;
+    color:#cfe0ff;font-weight:700}
+  .chronicle{margin:8px 2px 0;padding:9px 14px;border-radius:16px;background:var(--panel);
+    border:1px solid var(--line);box-shadow:0 8px 22px rgba(0,0,0,.3)}
+  .chronicle-head{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:900;
+    letter-spacing:1.6px;color:#ffe1a1;text-transform:uppercase}
+  .chronicle-head .spacer{flex:1}
+  .chronicle-head button{font-size:12px;padding:3px 12px;border-radius:999px;cursor:pointer;
+    color:#dbe4ff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.3)}
+  #chronicle-list{list-style:none;margin-top:6px;max-height:92px;overflow-y:auto;
+    font-size:13.5px;line-height:1.55;color:#c9d6ff;scrollbar-width:thin}
+  #chronicle-list li{padding:1px 0;border-bottom:1px dashed rgba(170,190,255,.14)}
+  #chronicle-list li:last-child{border-bottom:none}
+  #chronicle-list .turn-tag{color:#ffd95e;font-weight:800;margin-right:7px}
+  #chronicle-list .foe{color:#e3b8ff}
+  .chronicle.collapsed #chronicle-list{display:none}
+  .badge-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+  .badge{font-size:12.5px;font-weight:800;padding:5px 13px;border-radius:999px;
+    color:#ffe9b8;background:rgba(255,190,80,.14);border:1px solid rgba(255,201,94,.6)}
+  .badge.locked{color:#8fa3d8;background:rgba(255,255,255,.05);border-color:rgba(170,190,255,.3)}
+  #best-score{font-size:13px;color:var(--muted)}
+  #best-score b{color:#ffe9b8}
+  .card.focused{outline:3px solid #cfe0ff;outline-offset:3px}
+  @media (prefers-reduced-motion:reduce){
+    .stars,.stars2,.forge-glow,.emblem,.title-cards .card{animation:none}
+    .card.summon-in,.card.lunge,.card.hit,body.shake #app{animation:none}
+  }
   @media (max-width:760px){
     .game-title{font-size:44px}.result-word{font-size:50px}
     .card{width:114px;height:172px}.hero{min-width:0;flex:1}.moon{display:none}
@@ -345,8 +378,16 @@
     <div class="deck-info">Your deck <b id="player-deck">28</b><br>Score (damage dealt) <b id="score">0</b></div>
   </div>
   <div class="hand" id="player-hand"></div>
-  <div class="hint">Click a glowing card to summon it · same-suit allies grant Resonance +1/+1 · click a golden creature, then a target, to attack · H = Forge Bolt · Space = end turn</div>
+  <div class="hint">Click a glowing card to summon it · same-suit allies grant Resonance +1/+1 · click a golden creature, then a target, to attack · Tab cycles ready attackers · H = Forge Bolt · Space = end turn</div>
+  <div class="chronicle" id="chronicle">
+    <div class="chronicle-head">✦ Duel Chronicle <span class="spacer"></span>
+      <span id="best-score"></span>
+      <button id="chronicle-toggle" type="button">Hide</button></div>
+    <ul id="chronicle-list"></ul>
+    <div class="badge-row" id="badge-row"></div>
+  </div>
 </div>
+<div id="combo-banner" aria-live="polite"></div>
 
 <script>
 "use strict";
@@ -397,6 +438,80 @@ function buildDeck() {
 
 let G = null;                 /* game state */
 let selected = null;          /* selected attacker id */
+/* ---- fix-up session additions: combo streaks, chronicle, badges, best score ---- */
+const COMBO_TITLES = ["", "", "Double Spark!", "Triple Resonance!", "Forge Frenzy!", "Starstorm!"];
+let combo = { count: 0, turn: -1 };       /* player actions chained in one turn */
+let chronicle = [];                        /* {turn, text, foe} newest last, capped */
+let badges = new Set();                    /* earned this duel */
+const BADGE_DEFS = [
+  ["first-blood", "🩸 First Blood", "Deal the duel's first hero damage"],
+  ["resonator",   "★ Resonator",    "Summon a resonant spirit"],
+  ["ward-breaker","🛡 Ward Breaker","Pop an enemy Ward"],
+  ["combo-3",     "🔥 Triple Chain","Chain 3 actions in one turn"],
+  ["full-table",  "✦ Full Table",   "Fill all 5 board slots"],
+  ["comeback",    "🌅 Comeback",    "Win after falling to 10 life or less"],
+  ["flawless",    "☀ Flawless",     "Win at full 30 life"],
+  ["speedrun",    "☄ Swift Forge",  "Win by turn 8"],
+];
+function bestScore() {
+  try { return Number(localStorage.getItem("starforge-best") || 0); } catch (e) { return 0; }
+}
+function saveBestScore(score) {
+  try {
+    if (score > bestScore()) localStorage.setItem("starforge-best", String(score));
+  } catch (e) { /* storage is optional; the duel still plays offline */ }
+}
+function note(text, foe) {
+  chronicle.push({ turn: G ? G.turn : 1, text, foe: !!foe });
+  if (chronicle.length > 40) chronicle.splice(0, chronicle.length - 40);
+  renderChronicle();
+}
+function renderChronicle() {
+  const list = document.getElementById("chronicle-list");
+  if (!list) return;
+  list.innerHTML = chronicle.slice(-8).map(e =>
+    '<li><span class="turn-tag">T' + e.turn + '</span>' +
+    '<span class="' + (e.foe ? "foe" : "") + '">' + e.text + "</span></li>").join("");
+  list.scrollTop = list.scrollHeight;
+  const row = document.getElementById("badge-row");
+  row.innerHTML = BADGE_DEFS.map(([id, label, how]) =>
+    '<span class="badge' + (badges.has(id) ? "" : " locked") + '" title="' + how + '">' +
+    label + "</span>").join("");
+  const best = bestScore();
+  document.getElementById("best-score").innerHTML =
+    best ? "Best score <b>" + best + "</b>" : "";
+}
+function earn(id) {
+  if (badges.has(id)) return;
+  badges.add(id);
+  const def = BADGE_DEFS.find(b => b[0] === id);
+  if (def) note("Badge earned: " + def[1] + " — " + def[2] + ".");
+  renderChronicle();
+}
+/* Every scoring player action extends the chain; a new turn resets it.
+   Chains of 3+ earn a small score bonus and flash the banner. */
+function chainAction() {
+  if (!G || G.phase !== "player") return;
+  if (combo.turn !== G.turn) combo = { count: 0, turn: G.turn };
+  combo.count += 1;
+  if (combo.count >= 3) {
+    G.score += combo.count - 2;
+    earn("combo-3");
+    const banner = document.getElementById("combo-banner");
+    const title = COMBO_TITLES[Math.min(combo.count, COMBO_TITLES.length - 1)];
+    banner.innerHTML = title + "<small>" + combo.count + "-ACTION CHAIN · +" +
+      (combo.count - 2) + " SCORE</small>";
+    banner.classList.add("show");
+    clearTimeout(chainAction._t);
+    chainAction._t = setTimeout(() => banner.classList.remove("show"), 1400);
+    chord([784, 988, 1175]);
+  }
+}
+function resetMeta() {
+  combo = { count: 0, turn: -1 };
+  chronicle = [];
+  badges = new Set();
+}
 let soundOn = true, audioCtx = null;
 const animatedIds = new Set();/* summon animation plays once per creature */
 let lastLungeId = -1, lastHitId = -1;
@@ -416,6 +531,7 @@ function chord(freqs){ freqs.forEach((f,i)=>setTimeout(()=>beep(f,.16,"triangle"
 
 function newGame() {
   uid = 1; animatedIds.clear(); lastLungeId = -1; lastHitId = -1;
+  resetMeta();
   G = {
     turn: 1, phase: "player", over: false, score: 0,
     player: { hp: 30, energy: 1, maxEnergy: 1, deck: buildDeck(), hand: [], board: [], fatigue: 0, forgeUsed: false },
@@ -425,6 +541,7 @@ function newGame() {
   for (let i = 0; i < 5; i++) draw(G.enemy, true); /* witch goes second, one extra card */
   selected = null;
   log("Your turn. Summon a spirit — same-suit allies resonate for +1/+1.");
+  note("The duel begins. You draw 4; the Witch, going second, draws 5.");
   render();
 }
 function draw(side, silent) {
@@ -590,9 +707,13 @@ function playCard(handIndex) {
   const c = P.hand[handIndex];
   if (!c || c.cost > P.energy || P.board.length >= 5 || G.over || G.phase !== "player") return;
   const msg = summon(P, E, c);
-  if (c.spark) G.score += c.spark;
+  if (c.spark) { G.score += c.spark; earn("first-blood"); }
+  if (c.resonant) earn("resonator");
+  if (P.board.length >= 5) earn("full-table");
+  chainAction();
   chord(c.resonant ? [523, 659, 784] : [520, 780]);
   log("You summon " + msg);
+  note("You summon " + msg);
   render();
   if (c.resonant) popText("player-board", c.id, "★ +1/+1", "buff");
   if (c.spark) { popText("enemy-hero", null, "-" + c.spark); heroFlash("enemy-hero"); }
@@ -602,8 +723,10 @@ function forgeBolt() { /* hero power: 2 energy, 1 damage to enemy hero, once per
   const P = G.player, E = G.enemy;
   if (G.phase !== "player" || G.over || P.forgeUsed || P.energy < 2) return;
   P.forgeUsed = true; P.energy -= 2; E.hp -= 1; G.score += 1;
+  earn("first-blood"); chainAction();
   beep(980, .14, "square", .04);
   log("⚒ Forge Bolt strikes the Moon Witch for 1!");
+  note("⚒ Forge Bolt strikes the Moon Witch for 1.");
   render(); popText("enemy-hero", null, "-1"); heroFlash("enemy-hero");
   checkEnd();
 }
@@ -615,16 +738,22 @@ function attack(attackerId, targetId) { /* targetId null = enemy hero */
   beep(180, .16, "sawtooth", .05);
   if (targetId === null) {
     E.hp -= a.atk; G.score += a.atk;
+    earn("first-blood"); chainAction();
     const healed = a.drain ? Math.min(a.atk, 30 - P.hp) : 0;
     P.hp += healed;
     log(a.name + " strikes the Moon Witch for " + a.atk + "!" + (healed ? " Drain heals you " + healed + "." : ""));
+    note(a.name + " strikes the Moon Witch for " + a.atk + ".");
     render(); popText("enemy-hero", null, "-" + a.atk); heroFlash("enemy-hero");
     if (healed) popText("player-hero", null, "+" + healed, "heal");
   } else {
     const t = E.board.find(c => c.id === targetId);
     if (!t) { render(); return; }
     lastHitId = t.id;
+    const hadWard = t.ward;
     const dealt = damageCreature(t, a.atk);
+    if (hadWard && dealt === 0) earn("ward-breaker");
+    chainAction();
+    note(a.name + " clashes with " + t.name + " (" + a.atk + " vs " + t.atk + ").");
     const taken = damageCreature(a, t.atk);
     const healed = a.drain && dealt > 0 ? Math.min(dealt, 30 - P.hp) : 0;
     P.hp += healed;
@@ -642,6 +771,14 @@ function checkEnd() {
   if (G.enemy.hp <= 0 || G.player.hp <= 0) {
     G.over = true;
     const won = G.enemy.hp <= 0 && G.player.hp > 0;
+    if (won) {
+      if (G.player.hp <= 10) earn("comeback");
+      if (G.player.hp >= 30) earn("flawless");
+      if (G.turn <= 8) earn("speedrun");
+      saveBestScore(G.score);
+    }
+    note(won ? "Victory on turn " + G.turn + " with score " + G.score + "."
+             : "Defeat on turn " + G.turn + ". The Witch keeps her moon… this time.", !won);
     render();
     setTimeout(() => {
       document.getElementById("end-icon").textContent = won ? "🏆" : "🌑";
@@ -726,6 +863,7 @@ async function enemyTurn() {
     const c = options[0];
     const msg = summon(E, P, c);
     log("The Witch summons " + msg);
+    note("The Witch summons " + msg, true);
     beep(330, .12, "triangle");
     render();
     if (c.resonant) popText("enemy-board", c.id, "★ +1/+1", "buff");
@@ -792,7 +930,9 @@ async function enemyTurn() {
   P.energy = P.maxEnergy; P.forgeUsed = false;
   for (const c of P.board) c.ready = true;
   draw(P);
+  combo = { count: 0, turn: G.turn }; /* chains never carry across turns */
   log("Turn " + G.turn + ". Energy refilled — your move, Starforger.");
+  note("Turn " + G.turn + " begins. Your energy refills to " + P.maxEnergy + ".");
   beep(740, .1, "triangle");
   render(); checkEnd();
 }
@@ -821,14 +961,50 @@ document.getElementById("sound-btn").addEventListener("click", e => {
   soundOn = !soundOn;
   e.target.textContent = soundOn ? "🔊 Sound" : "🔇 Muted";
 });
+/* Tab cycles through ready attackers; Enter sends the selected one at the
+   first legal target (Guard first, else the Witch). Full keyboard play:
+   1-7 summon, Tab pick attacker, Enter attack, H Forge Bolt, Space end turn. */
+function cycleAttacker() {
+  const ready = G.player.board.filter(c => c.ready);
+  if (!ready.length) { log("No spirit is ready to attack yet."); return; }
+  const idx = ready.findIndex(c => c.id === selected);
+  selected = ready[(idx + 1) % ready.length].id;
+  const c = ready.find(x => x.id === selected);
+  log(c.name + " (" + c.atk + "/" + c.hp + ") is ready. Enter to attack, Tab for the next spirit.");
+  beep(700, .06);
+  render();
+}
+function attackWithSelected() {
+  if (selected === null) { cycleAttacker(); return; }
+  const guards = G.enemy.board.filter(c => c.guard);
+  if (guards.length) {
+    const weakest = [...guards].sort((x, y) => x.hp - y.hp)[0];
+    attack(selected, weakest.id);
+  } else if (G.enemy.board.length && G.enemy.hp > 12) {
+    const threat = [...G.enemy.board].sort((x, y) => y.atk - x.atk)[0];
+    const me = G.player.board.find(c => c.id === selected);
+    /* trade into a big threat only when it is a clean kill */
+    if (me && !threat.ward && me.atk >= threat.hp && threat.atk < me.hp) attack(selected, threat.id);
+    else attack(selected, null);
+  } else {
+    attack(selected, null);
+  }
+}
 document.addEventListener("keydown", e => {
   if (!G || G.phase !== "player" || G.over) return;
   if (!document.getElementById("title-screen").classList.contains("hidden")) return;
   if (e.code === "Space") { e.preventDefault(); enemyTurn(); }
+  if (e.key === "Tab") { e.preventDefault(); cycleAttacker(); }
+  if (e.key === "Enter") { e.preventDefault(); attackWithSelected(); }
   if (e.key === "h" || e.key === "H") forgeBolt();
   const n = parseInt(e.key, 10);
   if (n >= 1 && n <= 7 && G.player.hand[n - 1]) playCard(n - 1);
   if (e.key === "Escape") { selected = null; render(); }
+});
+document.getElementById("chronicle-toggle").addEventListener("click", e => {
+  const box = document.getElementById("chronicle");
+  box.classList.toggle("collapsed");
+  e.target.textContent = box.classList.contains("collapsed") ? "Show" : "Hide";
 });
 
 /* title showcase: Pyre Dragon, Wave Serpent, Eclipse Titan + live board behind overlay */
