@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Starforge Duel — an original card game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  :root{
+    --gold:#ffc95e; --gold2:#ff9d3c; --ink:#eef1ff; --muted:#aebdf0;
+    --panel:rgba(16,22,48,.72); --line:rgba(170,190,255,.35);
+  }
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji"; color:var(--ink);
+    min-height:100vh; overflow-x:hidden;
+    background:
+      radial-gradient(1100px 620px at 82% -12%, rgba(122,72,190,.55), transparent 60%),
+      radial-gradient(900px 560px at 8% 108%, rgba(255,122,40,.28), transparent 60%),
+      radial-gradient(1300px 760px at 50% -10%, #2e3d73 0%, #161e3d 46%, #090d20 100%);
+  }
+  /* twinkling starfield + moon + forge glow (pure CSS, offline) */
+  .stars,.stars2{position:fixed;inset:0;pointer-events:none}
+  .stars{opacity:.8;animation:twinkle 3.4s ease-in-out infinite alternate;
+    background-image:
+      radial-gradient(2px 2px at 12% 22%,#fff 50%,transparent 51%),
+      radial-gradient(1.5px 1.5px at 78% 14%,#cfe0ff 50%,transparent 51%),
+      radial-gradient(2.5px 2.5px at 88% 62%,#fff 50%,transparent 51%),
+      radial-gradient(1.5px 1.5px at 30% 78%,#ffe9b8 50%,transparent 51%),
+      radial-gradient(2px 2px at 55% 40%,#fff 50%,transparent 51%),
+      radial-gradient(1.5px 1.5px at 5% 55%,#cfe0ff 50%,transparent 51%),
+      radial-gradient(2px 2px at 66% 86%,#fff 50%,transparent 51%),
+      radial-gradient(1.5px 1.5px at 42% 8%,#ffe9b8 50%,transparent 51%),
+      radial-gradient(2px 2px at 94% 30%,#ffe9b8 50%,transparent 51%),
+      radial-gradient(1.5px 1.5px at 20% 40%,#fff 50%,transparent 51%);}
+  .stars2{opacity:.5;animation:twinkle 5.1s ease-in-out infinite alternate-reverse;
+    background-image:
+      radial-gradient(1.5px 1.5px at 8% 12%,#fff 50%,transparent 51%),
+      radial-gradient(2px 2px at 36% 30%,#cfe0ff 50%,transparent 51%),
+      radial-gradient(1.5px 1.5px at 60% 66%,#fff 50%,transparent 51%),
+      radial-gradient(2px 2px at 84% 84%,#ffe9b8 50%,transparent 51%),
+      radial-gradient(1.5px 1.5px at 48% 92%,#fff 50%,transparent 51%),
+      radial-gradient(2px 2px at 70% 24%,#fff 50%,transparent 51%);}
+  @keyframes twinkle{from{opacity:.35}to{opacity:.9}}
+  .moon{position:fixed;top:26px;right:44px;width:92px;height:92px;border-radius:50%;pointer-events:none;
+    background:radial-gradient(circle at 38% 34%,#fffbe9,#f3e2ae 55%,#d9b96a);
+    box-shadow:0 0 60px 18px rgba(255,226,150,.35),0 0 140px 50px rgba(190,160,255,.18);opacity:.9}
+  .moon::after{content:"";position:absolute;inset:14px 20px auto auto;width:20px;height:20px;border-radius:50%;
+    background:rgba(190,160,90,.35);box-shadow:-34px 30px 0 -4px rgba(190,160,90,.3),-8px 52px 0 -7px rgba(190,160,90,.28)}
+  .forge-glow{position:fixed;left:50%;bottom:-190px;width:900px;height:380px;transform:translateX(-50%);
+    pointer-events:none;border-radius:50%;
+    background:radial-gradient(closest-side,rgba(255,140,40,.4),rgba(255,90,20,.14) 55%,transparent 72%);
+    filter:blur(6px);animation:ember 4.5s ease-in-out infinite alternate}
+  @keyframes ember{from{opacity:.65}to{opacity:1}}
+  body.shake #app{animation:shake .32s ease-in-out}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}55%{transform:translateX(5px)}80%{transform:translateX(-3px)}}
+  #app{position:relative;max-width:1200px;margin:0 auto;padding:12px 18px 18px;z-index:1}
+
+  /* ---------- overlays ---------- */
+  .overlay{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;text-align:center;gap:15px;padding:24px;overflow:hidden;
+    background:radial-gradient(940px 580px at 50% 28%,rgba(72,92,175,.9),rgba(8,11,26,.95) 75%);
+    backdrop-filter:blur(3px)}
+  .overlay.hidden{display:none}
+  .emblem{font-size:58px;line-height:1;filter:drop-shadow(0 0 22px rgba(255,200,80,.75));
+    animation:floaty 3.6s ease-in-out infinite}
+  @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+  .game-title{font-family:Georgia,"Times New Roman",serif;font-size:70px;letter-spacing:4px;font-weight:900;
+    background:linear-gradient(180deg,#fff8dc 8%,#ffd95e 48%,#ff9d3c 78%,#c96a12);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 6px 26px rgba(255,170,50,.35))}
+  .title-rule{width:460px;max-width:80vw;height:2px;border-radius:2px;
+    background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+  .subtitle{font-size:19px;color:#d3dcff;max-width:660px;line-height:1.55;text-shadow:0 2px 10px rgba(0,0,0,.5)}
+  .chips{display:flex;gap:9px;flex-wrap:wrap;justify-content:center}
+  .chip{font-size:13.5px;font-weight:700;letter-spacing:.4px;padding:6px 14px;border-radius:999px;
+    color:#ffe9b8;background:rgba(255,190,80,.12);border:1px solid rgba(255,201,94,.55)}
+  .big-btn{font-size:22px;font-weight:800;padding:15px 50px;border:none;border-radius:999px;cursor:pointer;
+    color:#2a1a05;background:linear-gradient(180deg,#ffe9a8,#ffb84d 60%,#f08f1d);
+    box-shadow:0 10px 28px rgba(255,170,60,.45),inset 0 1px 0 #fff9,inset 0 -3px 0 rgba(140,80,0,.35);
+    transition:transform .12s,box-shadow .12s}
+  .big-btn:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 14px 36px rgba(255,170,60,.6),inset 0 1px 0 #fff9}
+  .ghost-btn{font-size:16px;padding:10px 28px;border-radius:999px;cursor:pointer;color:#dbe4ff;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.38)}
+  .ghost-btn:hover{background:rgba(255,255,255,.17)}
+  .title-cards{display:flex;gap:0;margin:10px 0 4px;perspective:900px}
+  .title-cards .card{margin:0 -12px;animation:floaty 4.2s ease-in-out infinite}
+  .title-cards .card:nth-child(1){transform:rotate(-9deg) translateY(12px);animation-delay:.2s}
+  .title-cards .card:nth-child(2){transform:translateY(-6px) scale(1.07);z-index:2}
+  .title-cards .card:nth-child(3){transform:rotate(9deg) translateY(12px);animation-delay:.9s}
+  .help-box{max-width:700px;text-align:left;background:rgba(10,14,34,.8);border:1px solid rgba(160,180,255,.4);
+    border-radius:18px;padding:20px 28px;font-size:16.5px;line-height:1.68;color:#e4eaff;
+    box-shadow:0 18px 44px rgba(0,0,0,.5)}
+  .help-box b{color:#ffd98a}
+  .result-word{font-family:Georgia,serif;font-size:78px;font-weight:900;letter-spacing:5px}
+  .win-word{color:#ffd95e;text-shadow:0 0 50px rgba(255,200,70,.7),0 4px 0 rgba(140,80,0,.5)}
+  .loss-word{color:#93a8de;text-shadow:0 0 40px rgba(110,140,230,.5)}
+  .stat-grid{display:flex;gap:14px}
+  .stat-box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 26px;min-width:132px}
+  .stat-num{font-size:34px;font-weight:900;color:#ffd95e}
+  .stat-lab{font-size:13px;color:var(--muted);letter-spacing:.6px;text-transform:uppercase}
+  #confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  #confetti span{position:absolute;top:-4%;color:#ffd95e;animation:fall linear forwards;
+    text-shadow:0 0 10px rgba(255,210,90,.9)}
+  @keyframes fall{to{transform:translateY(112vh) rotate(560deg);opacity:.15}}
+
+  /* ---------- heroes / table ---------- */
+  .hero-row{display:flex;align-items:center;gap:14px;margin:5px 2px}
+  .hero{position:relative;display:flex;align-items:center;gap:13px;padding:8px 16px 8px 10px;min-width:330px;
+    background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.04));
+    border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 26px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.25)}
+  .hero.targetable{cursor:pointer;border-color:#ff7a7a;
+    box-shadow:0 0 0 2px rgba(255,90,90,.6),0 0 30px rgba(255,90,90,.45)}
+  .hero.flash{animation:heroflash .45s ease-out}
+  @keyframes heroflash{0%{box-shadow:0 0 0 3px #ffe27a,0 0 44px rgba(255,220,100,.9)}100%{box-shadow:0 10px 26px rgba(0,0,0,.4)}}
+  .portrait{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-size:32px;flex:none;
+    border:2.5px solid rgba(255,255,255,.65);box-shadow:0 0 0 3px rgba(255,201,94,.35),0 6px 16px rgba(0,0,0,.5)}
+  .portrait.enemy{background:radial-gradient(circle at 35% 28%,#9a4fb5,#3c1c58 72%)}
+  .portrait.player{background:radial-gradient(circle at 35% 28%,#3d9bd6,#143d63 72%)}
+  .hero-name{font-size:18.5px;font-weight:800;letter-spacing:.2px}
+  .hero-sub{font-size:13px;color:var(--muted)}
+  .hpbar{width:172px;height:9px;border-radius:99px;background:rgba(0,0,0,.45);margin-top:5px;overflow:hidden;
+    border:1px solid rgba(255,255,255,.28)}
+  .hpbar i{display:block;height:100%;border-radius:99px;transition:width .45s ease;
+    background:linear-gradient(90deg,#ff5e5e,#ff9a5e)}
+  .hp-badge{margin-left:auto;font-size:23px;font-weight:900;color:#fff;min-width:92px;text-align:center;
+    background:radial-gradient(circle at 35% 28%,#ff9a7a,#c62f3b 75%);
+    border:2px solid #ffd2cc;border-radius:999px;padding:5px 16px;box-shadow:0 6px 16px rgba(198,47,59,.5)}
+  .energy{display:flex;gap:4px;align-items:center;font-size:15px;color:#ffe1a1;margin-top:2px}
+  .pip{width:16px;height:16px;transform:rotate(45deg);border-radius:4px;border:1.5px solid #ffce7a;
+    background:radial-gradient(circle at 35% 30%,#fff3cf,#ffb84d);box-shadow:0 0 8px rgba(255,190,80,.7)}
+  .pip.spent{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.28);box-shadow:none}
+  .deck-info{margin-left:auto;font-size:14.5px;color:var(--muted);text-align:right;line-height:1.55}
+  .deck-info b{color:#ffe9b8;font-size:16px}
+  #forge-btn{font-size:14.5px;font-weight:800;padding:10px 18px;border-radius:999px;cursor:pointer;color:#2a1a05;
+    border:1px solid #ffe2a1;background:linear-gradient(180deg,#ffe9a8,#ffab3d);
+    box-shadow:0 6px 18px rgba(255,160,50,.45)}
+  #forge-btn:disabled{filter:grayscale(.85) brightness(.62);cursor:default;box-shadow:none}
+  #forge-btn:not(:disabled):hover{transform:translateY(-1px)}
+
+  .board{position:relative;min-height:176px;margin:7px 0;padding:13px;border-radius:20px;
+    display:flex;gap:15px;align-items:center;justify-content:center;flex-wrap:wrap;
+    background:
+      radial-gradient(560px 150px at 50% 50%,rgba(120,150,255,.16),transparent 70%),
+      linear-gradient(180deg,rgba(52,72,135,.42),rgba(20,28,58,.42));
+    border:1.5px solid rgba(150,175,255,.4);
+    box-shadow:inset 0 0 44px rgba(6,10,30,.55),0 12px 30px rgba(0,0,0,.35)}
+  .board.enemy-board{background:
+      radial-gradient(560px 150px at 50% 50%,rgba(200,110,255,.15),transparent 70%),
+      linear-gradient(180deg,rgba(96,44,100,.36),rgba(42,20,60,.4))}
+  .board::before{content:attr(data-runes);position:absolute;inset:auto 0 6px;text-align:center;
+    font-size:15px;letter-spacing:26px;color:rgba(190,205,255,.22);pointer-events:none}
+  .board-empty{color:#93a5d8;font-size:15.5px;font-style:italic}
+  .mid-bar{display:flex;align-items:center;gap:12px;margin:5px 2px;padding:7px 12px;border-radius:16px;
+    background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 22px rgba(0,0,0,.35)}
+  .turn-banner{font-size:17px;font-weight:900;color:#ffe1a1;white-space:nowrap;
+    text-shadow:0 0 16px rgba(255,200,90,.5)}
+  #log{flex:1;font-size:15px;color:#d6defc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #end-turn{font-size:17.5px;font-weight:900;padding:11px 32px;border:none;border-radius:999px;cursor:pointer;
+    color:#12240a;background:linear-gradient(180deg,#d6ffa8,#7ed957 65%,#57b83a);
+    box-shadow:0 7px 20px rgba(120,220,90,.45),inset 0 1px 0 #fff9}
+  #end-turn:not(:disabled):hover{transform:translateY(-1px)}
+  #end-turn:disabled{filter:grayscale(.85) brightness(.6);cursor:default;box-shadow:none}
+  .small-btn{font-size:14px;padding:8px 16px;border-radius:999px;cursor:pointer;color:#dbe4ff;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.32)}
+  .small-btn:hover{background:rgba(255,255,255,.16)}
+
+  /* ---------- cards ---------- */
+  .hand{display:flex;gap:13px;justify-content:center;flex-wrap:wrap;min-height:200px;padding-top:9px}
+  .card{width:142px;height:196px;border-radius:15px;padding:8px 9px;position:relative;flex:none;
+    display:flex;flex-direction:column;color:#fff;border:2.5px solid rgba(255,255,255,.6);
+    box-shadow:0 10px 24px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 0 3px rgba(0,0,0,.22);
+    transition:transform .14s,box-shadow .14s;overflow:visible}
+  .card::after{content:"";position:absolute;inset:0;border-radius:13px;pointer-events:none;
+    background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.22) 48%,transparent 62%);
+    background-size:260% 100%;background-position:120% 0;transition:background-position .55s ease}
+  .card.playable:hover::after,.title-cards .card:hover::after{background-position:-60% 0}
+  .card .art{position:relative;height:66px;border-radius:10px;display:grid;place-items:center;overflow:hidden;
+    font-size:47px;line-height:1;border:1.5px solid rgba(255,255,255,.45);
+    box-shadow:inset 0 0 22px rgba(0,0,0,.45)}
+  .card .art .glyph{position:absolute;right:2px;bottom:-14px;font-size:62px;opacity:.28;font-weight:900}
+  .card .art .face{filter:drop-shadow(0 5px 9px rgba(0,0,0,.65)) drop-shadow(0 0 14px rgba(255,255,255,.35));z-index:1}
+  .art-star{background:radial-gradient(circle at 50% 18%,#ffe9a8,#b8860b 52%,#4d3a08)}
+  .art-moon{background:radial-gradient(circle at 50% 18%,#c9b8ff,#5b4bb0 52%,#211a4d)}
+  .art-flame{background:radial-gradient(circle at 50% 88%,#ffd23c,#e85d1e 48%,#571c0c)}
+  .art-tide{background:radial-gradient(circle at 50% 12%,#a8ecff,#1e7fa8 52%,#0c3547)}
+  .card .cname{font-size:15.5px;font-weight:900;text-align:center;line-height:1.14;margin-top:5px;
+    text-shadow:0 2px 6px rgba(0,0,0,.6)}
+  .card .suit{font-size:11.5px;text-align:center;opacity:.95;letter-spacing:1.2px;font-weight:700}
+  .pills{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin-top:3px;min-height:17px}
+  .pill{font-size:10px;font-weight:900;letter-spacing:.6px;padding:2px 7px;border-radius:99px;
+    background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.55)}
+  .pill.ward{background:rgba(150,220,255,.35)}
+  .pill.res{background:rgba(255,217,94,.4);color:#fff6d8}
+  .card .text{font-size:12px;text-align:center;line-height:1.28;margin-top:4px;flex:1;
+    background:rgba(0,0,0,.34);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:4px 5px}
+  .cost{position:absolute;top:-10px;left:-10px;width:37px;height:37px;border-radius:50%;z-index:3;
+    display:grid;place-items:center;font-size:19px;font-weight:900;color:#2a1a05;
+    background:radial-gradient(circle at 35% 28%,#fff6d8,#ffb84d 70%);
+    border:2.5px solid #fff2d0;box-shadow:0 4px 10px rgba(0,0,0,.5),0 0 14px rgba(255,190,80,.55)}
+  .gem{position:absolute;top:-7px;right:-7px;width:19px;height:19px;transform:rotate(45deg);z-index:3;
+    border:2px solid rgba(255,255,255,.85);border-radius:4px;box-shadow:0 3px 8px rgba(0,0,0,.5)}
+  .rar-common .gem{background:#9fb4d8}.rar-rare .gem{background:#3d9bff}
+  .rar-epic .gem{background:#c05cff}.rar-legendary .gem{background:#ffc95e}
+  .rar-rare{border-color:#7cc0ff}.rar-epic{border-color:#d99aff}
+  .rar-legendary{border-color:#ffd95e;box-shadow:0 10px 26px rgba(0,0,0,.55),0 0 24px rgba(255,200,70,.5),inset 0 0 0 3px rgba(0,0,0,.22)}
+  .stats{display:flex;justify-content:space-between;margin-top:5px}
+  .atk,.hp{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    font-size:17.5px;font-weight:900;border:2.5px solid rgba(255,255,255,.85);
+    box-shadow:0 4px 10px rgba(0,0,0,.45)}
+  .atk{background:radial-gradient(circle at 35% 28%,#ffe1a1,#d97b16 75%);color:#2a1503}
+  .hp{background:radial-gradient(circle at 35% 28%,#ffb0a1,#c62f3b 75%);color:#fff}
+  .hp.hurt{color:#ffe08a}
+  .suit-star{background:linear-gradient(165deg,#a07d22,#4d3a08 72%)}
+  .suit-moon{background:linear-gradient(165deg,#5a4cb0,#211a4d 72%)}
+  .suit-flame{background:linear-gradient(165deg,#c2451f,#571c0c 72%)}
+  .suit-tide{background:linear-gradient(165deg,#247d9e,#0c3547 72%)}
+  .card.playable{cursor:pointer;box-shadow:0 0 0 2.5px #8fe388,0 12px 26px rgba(0,0,0,.55),0 0 24px rgba(120,230,110,.5)}
+  .card.playable:hover{transform:translateY(-16px) scale(1.06);z-index:6}
+  .card.unaffordable{filter:saturate(.42) brightness(.7)}
+  .card.mini{width:126px;height:176px}
+  .card.mini .art{height:56px;font-size:41px}
+  .card.ready{cursor:pointer;box-shadow:0 0 0 2.5px #ffd95e,0 0 26px rgba(255,210,80,.6)}
+  .card.ready:hover{transform:translateY(-6px)}
+  .card.selected{transform:translateY(-11px) scale(1.07);
+    box-shadow:0 0 0 3.5px #ff8a5e,0 0 34px rgba(255,140,80,.75)}
+  .card.targetable{cursor:pointer;box-shadow:0 0 0 3.5px #ff6b6b,0 0 30px rgba(255,90,90,.7)}
+  .card.targetable:hover{transform:scale(1.05)}
+  .card.exhausted{filter:saturate(.5) brightness(.8)}
+  .card.warded{box-shadow:0 0 0 2.5px rgba(150,220,255,.9),0 0 26px rgba(120,200,255,.55)}
+  .card.summon-in{animation:summon .5s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes summon{0%{transform:translateY(46px) scale(.6);opacity:0}100%{transform:translateY(0) scale(1);opacity:1}}
+  .card.lunge{animation:lunge .42s ease-in-out}
+  @keyframes lunge{0%,100%{transform:translateY(0)}40%{transform:translateY(-20px) scale(1.08)}}
+  .card.hit{animation:hit .42s ease-in-out}
+  @keyframes hit{0%,100%{transform:translateX(0)}30%{transform:translateX(-7px) rotate(-2deg)}65%{transform:translateX(6px) rotate(2deg)}}
+  .card.back{background:
+      radial-gradient(circle at 50% 42%,rgba(255,217,94,.4),transparent 46%),
+      repeating-linear-gradient(45deg,#31427c 0 10px,#25335f 10px 20px);
+    display:grid;place-items:center;font-size:40px;color:#ffd95e;
+    text-shadow:0 0 16px rgba(255,210,90,.8)}
+  .hand.enemy-hand{min-height:94px;padding-top:2px}
+  .hand.enemy-hand .card{width:64px;height:88px;border-radius:10px;font-size:27px;margin:0 -7px}
+  .hand.enemy-hand .card:nth-child(odd){transform:rotate(-4deg)}
+  .hand.enemy-hand .card:nth-child(even){transform:rotate(4deg) translateY(4px)}
+  .dmg-pop{position:absolute;top:32%;left:50%;transform:translateX(-50%);z-index:9;pointer-events:none;
+    font-size:36px;font-weight:900;color:#ff5e5e;white-space:nowrap;
+    text-shadow:0 2px 0 #fff,0 5px 16px rgba(0,0,0,.65);animation:pop .95s ease-out forwards}
+  .dmg-pop.heal{color:#5ee88a}.dmg-pop.buff{color:#ffd95e;font-size:25px}
+  @keyframes pop{0%{opacity:0;margin-top:14px}25%{opacity:1}100%{opacity:0;margin-top:-38px}}
+  .hint{text-align:center;color:#93a5d8;font-size:13.5px;margin-top:7px}
+  @media (max-width:760px){
+    .game-title{font-size:44px}.result-word{font-size:50px}
+    .card{width:114px;height:172px}.hero{min-width:0;flex:1}.moon{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="stars"></div><div class="stars2"></div>
+<div class="moon"></div><div class="forge-glow"></div>
+
+<!-- TITLE SCREEN -->
+<div class="overlay" id="title-screen">
+  <div class="emblem">★</div>
+  <div class="game-title">STARFORGE DUEL</div>
+  <div class="title-rule"></div>
+  <div class="subtitle">Forge a hand of <b>Star, Moon, Flame and Tide</b> spirits.<br>
+    Resonate your suits, break the Moon Witch's Guard line, and bring her 30 life to zero.</div>
+  <div class="title-cards" id="title-cards"></div>
+  <div class="chips">
+    <span class="chip">★ Resonance +1/+1</span><span class="chip">🛡 Ward shields</span>
+    <span class="chip">⚒ Forge Bolt hero power</span><span class="chip">16 original spirits</span>
+  </div>
+  <button class="big-btn" id="start-btn">▶ &nbsp;Start Duel</button>
+  <button class="ghost-btn" id="help-btn">How to Play</button>
+  <div class="subtitle" style="font-size:14px">Mouse or keys 1–7 to play cards · H = Forge Bolt · Space = end turn · works fully offline</div>
+</div>
+
+<!-- HELP -->
+<div class="overlay hidden" id="help-screen">
+  <div class="game-title" style="font-size:42px">HOW TO PLAY</div>
+  <div class="help-box">
+    <p>• You and the <b>Moon Witch</b> start at <b>30 life</b>. Reduce hers to 0 before she does the same to you.</p>
+    <p>• Each turn you gain <b>+1 max energy</b> (up to 10) and refill it. Gold orb = <b>cost</b>, orange = <b>attack</b>, red = <b>health</b>.</p>
+    <p>• Click a glowing card (or press <b>1–7</b>) to summon it. <b>Resonance:</b> if an ally of the same suit is already on your table, the new spirit gains <b>+1/+1</b> forever — build around a suit!</p>
+    <p>• Creatures attack from the <b>next turn</b>, unless they have <b>Rush</b>. Click your golden creature, then a target.</p>
+    <p>• <b>Guard</b> must be attacked first. <b>Ward</b> negates the first damage a spirit takes. <b>Drain</b> heals its hero. <b>Spark</b> zaps the enemy hero when summoned.</p>
+    <p>• <b>⚒ Forge Bolt</b> (key <b>H</b>): once per turn, pay 2 energy to deal 1 damage to the enemy hero. The Witch has one too…</p>
+    <p>• <b>Space</b> ends your turn. Empty deck? Fatigue bites harder each draw.</p>
+  </div>
+  <button class="big-btn" id="help-back">Back</button>
+</div>
+
+<!-- WIN / LOSS -->
+<div class="overlay hidden" id="end-screen">
+  <div id="confetti"></div>
+  <div class="emblem" id="end-icon">🏆</div>
+  <div class="result-word win-word" id="end-word">VICTORY!</div>
+  <div class="subtitle" id="end-text"></div>
+  <div class="stat-grid">
+    <div class="stat-box"><div class="stat-num" id="stat-score">0</div><div class="stat-lab">Score · Damage</div></div>
+    <div class="stat-box"><div class="stat-num" id="stat-turns">0</div><div class="stat-lab">Turns</div></div>
+    <div class="stat-box"><div class="stat-num" id="stat-life">0</div><div class="stat-lab">Life Left</div></div>
+  </div>
+  <button class="big-btn" id="again-btn">↻ &nbsp;Play Again</button>
+</div>
+
+<div id="app">
+  <!-- ENEMY -->
+  <div class="hero-row">
+    <div class="hero" id="enemy-hero">
+      <div class="portrait enemy">🌙</div>
+      <div>
+        <div class="hero-name">The Moon Witch</div>
+        <div class="hero-sub">Opponent · <span id="enemy-hand-count">5</span> cards in hand · <span id="enemy-forge">⚒ Forge ready</span></div>
+        <div class="hpbar"><i id="enemy-hpbar" style="width:100%"></i></div>
+      </div>
+      <div class="hp-badge">♥ <span id="enemy-hp">30</span></div>
+    </div>
+    <div class="deck-info">Enemy deck <b id="enemy-deck">27</b><br>Turn <b id="turn-num">1</b></div>
+  </div>
+  <div class="hand enemy-hand" id="enemy-hand"></div>
+  <div class="board enemy-board" id="enemy-board" data-runes="☾ ☾ ☾ ☾ ☾"></div>
+
+  <div class="mid-bar">
+    <div class="turn-banner" id="turn-banner">⭐ Your turn</div>
+    <div id="log">Welcome to the Starforge.</div>
+    <button class="small-btn" id="sound-btn">🔊 Sound</button>
+    <button class="small-btn" id="restart-btn">↻ Restart</button>
+    <button id="end-turn">End Turn ⏭</button>
+  </div>
+
+  <!-- PLAYER -->
+  <div class="board" id="player-board" data-runes="★ ★ ★ ★ ★"></div>
+  <div class="hero-row">
+    <div class="hero" id="player-hero">
+      <div class="portrait player">★</div>
+      <div>
+        <div class="hero-name">You, the Starforger</div>
+        <div class="energy" id="energy-row"></div>
+        <div class="hpbar"><i id="player-hpbar" style="width:100%"></i></div>
+      </div>
+      <button id="forge-btn" title="Once per turn: pay 2 energy, deal 1 damage to the Moon Witch (key H)">⚒ Forge Bolt · 2⚡</button>
+      <div class="hp-badge">♥ <span id="player-hp">30</span></div>
+    </div>
+    <div class="deck-info">Your deck <b id="player-deck">28</b><br>Score (damage dealt) <b id="score">0</b></div>
+  </div>
+  <div class="hand" id="player-hand"></div>
+  <div class="hint">Click a glowing card to summon it · same-suit allies grant Resonance +1/+1 · click a golden creature, then a target, to attack · H = Forge Bolt · Space = end turn</div>
+</div>
+
+<script>
+"use strict";
+/* ============ Starforge Duel — original card game, single file, fully offline ============ */
+const SUITS = {
+  star:  { label: "★ STAR",  cls: "suit-star",  glyph: "★" },
+  moon:  { label: "☾ MOON",  cls: "suit-moon",  glyph: "☾" },
+  flame: { label: "♨ FLAME", cls: "suit-flame", glyph: "♨" },
+  tide:  { label: "≈ TIDE",  cls: "suit-tide",  glyph: "≈" },
+};
+/* name, cost, attack, health, suit, art, ability text, flags */
+const POOL = [
+  ["Ember Imp",      1, 2, 1, "flame", "🔥", "Rush. Can attack at once.",              { rush: true }],
+  ["Tide Sprite",    1, 1, 3, "tide",  "💧", "Drain. Heals you as it strikes.",       { drain: true }],
+  ["Star Pup",       2, 3, 2, "star",  "🐺", "A loyal spark of the forge.",            {}],
+  ["Moon Acolyte",   2, 2, 3, "moon",  "🦉", "Spark 1. Zaps the enemy hero.",          { spark: 1 }],
+  ["Mist Caller",    2, 1, 4, "tide",  "🌫️", "Guard. Enemies must attack this first.", { guard: true }],
+  ["Cinder Hound",   3, 4, 3, "flame", "🐕", "Rush. Can attack at once.",              { rush: true }],
+  ["Reef Guardian",  3, 2, 6, "tide",  "🐢", "Guard. Enemies must attack this first.",  { guard: true }],
+  ["Comet Herald",   3, 3, 3, "star",  "☄️", "Spark 1. Zaps the enemy hero.",          { spark: 1 }],
+  ["Dawn Knight",    4, 4, 5, "star",  "🛡️", "Guard + Ward. First damage negated.",    { guard: true, ward: true }],
+  ["Night Oracle",   4, 3, 4, "moon",  "🔮", "Spark 2. Zaps the enemy hero.",          { spark: 2 }],
+  ["Veil Assassin",  4, 5, 2, "moon",  "🗡️", "Rush. Can attack at once.",              { rush: true }],
+  ["Wave Serpent",   5, 5, 6, "tide",  "🐍", "Drain. Heals you as it strikes.",        { drain: true }],
+  ["Ash Phoenix",    6, 5, 5, "flame", "🦅", "Spark 2. Zaps the enemy hero.",          { spark: 2 }],
+  ["Solar Golem",    6, 6, 7, "star",  "☀️", "Ward. First damage negated.",            { ward: true }],
+  ["Pyre Dragon",    7, 8, 6, "flame", "🐉", "Rush. Can attack at once.",              { rush: true }],
+  ["Eclipse Titan",  8, 9, 10,"moon",  "🌑", "Guard. The moon, made solid.",           { guard: true }],
+];
+let uid = 1;
+function rarity(cost){ return cost>=7 ? "rar-legendary" : cost>=5 ? "rar-epic" : cost>=3 ? "rar-rare" : "rar-common"; }
+function makeCard(def) {
+  const [name, cost, atk, hp, suit, art, text, flags] = def;
+  return { id: uid++, name, cost, atk, hp, maxHp: hp, suit, art, text,
+           rush: !!flags.rush, guard: !!flags.guard, drain: !!flags.drain,
+           ward: !!flags.ward, spark: flags.spark || 0,
+           ready: false, resonant: false, summonedTurn: -1 };
+}
+function buildDeck() {
+  const deck = [];
+  for (const def of POOL) { deck.push(makeCard(def)); deck.push(makeCard(def)); }
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck; /* 32 cards, 16 original spirits x2 */
+}
+
+let G = null;                 /* game state */
+let selected = null;          /* selected attacker id */
+let soundOn = true, audioCtx = null;
+const animatedIds = new Set();/* summon animation plays once per creature */
+let lastLungeId = -1, lastHitId = -1;
+
+function beep(freq, dur = 0.12, type = "sine", gain = 0.06) {
+  if (!soundOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* audio is optional */ }
+}
+function chord(freqs){ freqs.forEach((f,i)=>setTimeout(()=>beep(f,.16,"triangle",.055),i*70)); }
+
+function newGame() {
+  uid = 1; animatedIds.clear(); lastLungeId = -1; lastHitId = -1;
+  G = {
+    turn: 1, phase: "player", over: false, score: 0,
+    player: { hp: 30, energy: 1, maxEnergy: 1, deck: buildDeck(), hand: [], board: [], fatigue: 0, forgeUsed: false },
+    enemy:  { hp: 30, energy: 1, maxEnergy: 1, deck: buildDeck(), hand: [], board: [], fatigue: 0, forgeUsed: false },
+  };
+  for (let i = 0; i < 4; i++) draw(G.player, true);
+  for (let i = 0; i < 5; i++) draw(G.enemy, true); /* witch goes second, one extra card */
+  selected = null;
+  log("Your turn. Summon a spirit — same-suit allies resonate for +1/+1.");
+  render();
+}
+function draw(side, silent) {
+  if (side.deck.length === 0) {
+    side.fatigue += 1; side.hp -= side.fatigue;
+    if (!silent) log("Fatigue! An empty deck bites for " + side.fatigue + ".");
+    checkEnd(); return null;
+  }
+  const c = side.deck.pop();
+  if (side.hand.length < 7) side.hand.push(c);
+  return c;
+}
+function log(msg) { document.getElementById("log").textContent = msg; }
+
+/* ---------------- rendering ---------------- */
+function pills(c) {
+  let h = "";
+  if (c.rush)  h += '<span class="pill">RUSH</span>';
+  if (c.guard) h += '<span class="pill">GUARD</span>';
+  if (c.ward)  h += '<span class="pill ward">WARD</span>';
+  if (c.drain) h += '<span class="pill">DRAIN</span>';
+  if (c.spark) h += '<span class="pill">SPARK ' + c.spark + '</span>';
+  if (c.resonant) h += '<span class="pill res">★ RESONANT</span>';
+  return h;
+}
+function cardEl(c, opts = {}) {
+  const el = document.createElement("div");
+  el.className = "card " + SUITS[c.suit].cls + " " + rarity(c.cost) + (opts.mini ? " mini" : "");
+  if (opts.cls) el.className += " " + opts.cls;
+  if (c.ward && opts.mini) el.className += " warded";
+  el.innerHTML =
+    '<div class="cost">' + c.cost + '</div><div class="gem"></div>' +
+    '<div class="art art-' + c.suit + '"><span class="glyph">' + SUITS[c.suit].glyph +
+      '</span><span class="face">' + c.art + '</span></div>' +
+    '<div class="cname">' + c.name + '</div>' +
+    '<div class="suit">' + SUITS[c.suit].label + '</div>' +
+    '<div class="pills">' + pills(c) + '</div>' +
+    '<div class="text">' + c.text + '</div>' +
+    '<div class="stats"><div class="atk">' + c.atk + '</div>' +
+    '<div class="hp' + (c.hp < c.maxHp ? " hurt" : "") + '">♥ ' + c.hp + '</div></div>';
+  if (opts.onClick) el.addEventListener("click", opts.onClick);
+  el.dataset.id = c.id;
+  return el;
+}
+function popText(containerId, cardId, text, cls) {
+  const host = cardId
+    ? document.querySelector('#' + containerId + ' .card[data-id="' + cardId + '"]')
+    : document.getElementById(containerId);
+  if (!host) return;
+  const s = document.createElement("div");
+  s.className = "dmg-pop" + (cls ? " " + cls : ""); s.textContent = text;
+  host.style.position = host.style.position || "relative";
+  host.appendChild(s);
+  setTimeout(() => s.remove(), 980);
+}
+function heroFlash(id) {
+  const h = document.getElementById(id);
+  h.classList.remove("flash"); void h.offsetWidth; h.classList.add("flash");
+  document.body.classList.remove("shake"); void document.body.offsetWidth;
+  document.body.classList.add("shake");
+  setTimeout(() => document.body.classList.remove("shake"), 360);
+}
+function boardCard(c, opts) {
+  let cls = opts.cls || "";
+  if (!animatedIds.has(c.id)) { cls += " summon-in"; animatedIds.add(c.id); }
+  if (c.id === lastLungeId) cls += " lunge";
+  if (c.id === lastHitId) cls += " hit";
+  return cardEl(c, { mini: true, cls, onClick: opts.onClick });
+}
+function render() {
+  const P = G.player, E = G.enemy;
+  document.getElementById("player-hp").textContent = Math.max(0, P.hp);
+  document.getElementById("enemy-hp").textContent = Math.max(0, E.hp);
+  document.getElementById("player-hpbar").style.width = Math.max(0, P.hp / 30 * 100) + "%";
+  document.getElementById("enemy-hpbar").style.width = Math.max(0, E.hp / 30 * 100) + "%";
+  document.getElementById("player-deck").textContent = P.deck.length;
+  document.getElementById("enemy-deck").textContent = E.deck.length;
+  document.getElementById("enemy-hand-count").textContent = E.hand.length;
+  document.getElementById("enemy-forge").textContent = E.forgeUsed ? "⚒ Forge spent" : "⚒ Forge ready";
+  document.getElementById("turn-num").textContent = G.turn;
+  document.getElementById("score").textContent = G.score;
+  document.getElementById("turn-banner").textContent =
+    G.over ? "⚔ Duel over" : (G.phase === "player" ? "⭐ Your turn" : "🌙 Witch's turn");
+  document.getElementById("end-turn").disabled = G.phase !== "player" || G.over;
+  document.getElementById("forge-btn").disabled =
+    G.phase !== "player" || G.over || P.forgeUsed || P.energy < 2;
+
+  const er = document.getElementById("energy-row");
+  er.innerHTML = "Energy&nbsp;";
+  for (let i = 0; i < P.maxEnergy; i++) {
+    const pip = document.createElement("div");
+    pip.className = "pip" + (i < P.energy ? "" : " spent");
+    er.appendChild(pip);
+  }
+  er.insertAdjacentHTML("beforeend", "&nbsp;" + P.energy + "/" + P.maxEnergy);
+
+  const eh = document.getElementById("enemy-hand"); eh.innerHTML = "";
+  for (let i = 0; i < E.hand.length; i++) {
+    const b = document.createElement("div");
+    b.className = "card back"; b.textContent = "☾";
+    eh.appendChild(b);
+  }
+
+  const guardsUp = E.board.some(c => c.guard);
+  const eb = document.getElementById("enemy-board"); eb.innerHTML = "";
+  if (!E.board.length) eb.innerHTML = '<div class="board-empty">The Witch\'s side of the table is empty… for now.</div>';
+  for (const c of E.board) {
+    const targetable = selected !== null && (!guardsUp || c.guard);
+    eb.appendChild(boardCard(c, { cls: targetable ? "targetable" : "",
+      onClick: targetable ? () => attack(selected, c.id) : null }));
+  }
+  const pb = document.getElementById("player-board"); pb.innerHTML = "";
+  if (!P.board.length) pb.innerHTML = '<div class="board-empty">Your spirits will stand here. Summon one from your hand below.</div>';
+  for (const c of P.board) {
+    const ready = G.phase === "player" && c.ready && !G.over;
+    pb.appendChild(boardCard(c, {
+      cls: (ready ? "ready" : "exhausted") + (selected === c.id ? " selected" : ""),
+      onClick: ready ? () => { selected = selected === c.id ? null : c.id; beep(660, .07); render(); } : null }));
+  }
+  document.getElementById("enemy-hero").className =
+    "hero" + (selected !== null && !guardsUp ? " targetable" : "");
+
+  const ph = document.getElementById("player-hand"); ph.innerHTML = "";
+  P.hand.forEach((c, i) => {
+    const can = G.phase === "player" && !G.over && c.cost <= P.energy && P.board.length < 5;
+    ph.appendChild(cardEl(c, { cls: can ? "playable" : "unaffordable",
+      onClick: can ? () => playCard(i) : null }));
+  });
+  lastLungeId = -1; lastHitId = -1;
+}
+
+/* ---------------- core actions (shared by player + AI) ---------------- */
+/* Summon `c` from side's hand. Returns log message. Resonance: +1/+1 with same-suit ally. */
+function summon(side, foe, c) {
+  side.hand.splice(side.hand.indexOf(c), 1);
+  side.energy -= c.cost;
+  const resonant = side.board.some(a => a.suit === c.suit);
+  if (resonant) { c.atk += 1; c.hp += 1; c.maxHp += 1; c.resonant = true; }
+  c.ready = c.rush; c.summonedTurn = G.turn;
+  side.board.push(c);
+  let msg = c.name + " enters the table" + (resonant ? " — Resonance +1/+1!" : ".");
+  if (c.spark) { foe.hp -= c.spark; msg += " Spark zaps for " + c.spark + "!"; }
+  return msg;
+}
+/* Damage a creature, honoring Ward. Returns actual damage dealt. */
+function damageCreature(c, amount) {
+  if (amount <= 0) return 0;
+  if (c.ward) { c.ward = false; return 0; }
+  c.hp -= amount; return amount;
+}
+function cleanup() {
+  const dead = [];
+  for (const side of [G.player, G.enemy]) {
+    dead.push(...side.board.filter(c => c.hp <= 0));
+    side.board = side.board.filter(c => c.hp > 0);
+  }
+  if (dead.length) log(dead.map(c => c.name).join(", ") + " shatters into stardust. ✨");
+  return dead;
+}
+
+function playCard(handIndex) {
+  const P = G.player, E = G.enemy;
+  const c = P.hand[handIndex];
+  if (!c || c.cost > P.energy || P.board.length >= 5 || G.over || G.phase !== "player") return;
+  const msg = summon(P, E, c);
+  if (c.spark) G.score += c.spark;
+  chord(c.resonant ? [523, 659, 784] : [520, 780]);
+  log("You summon " + msg);
+  render();
+  if (c.resonant) popText("player-board", c.id, "★ +1/+1", "buff");
+  if (c.spark) { popText("enemy-hero", null, "-" + c.spark); heroFlash("enemy-hero"); }
+  checkEnd();
+}
+function forgeBolt() { /* hero power: 2 energy, 1 damage to enemy hero, once per turn */
+  const P = G.player, E = G.enemy;
+  if (G.phase !== "player" || G.over || P.forgeUsed || P.energy < 2) return;
+  P.forgeUsed = true; P.energy -= 2; E.hp -= 1; G.score += 1;
+  beep(980, .14, "square", .04);
+  log("⚒ Forge Bolt strikes the Moon Witch for 1!");
+  render(); popText("enemy-hero", null, "-1"); heroFlash("enemy-hero");
+  checkEnd();
+}
+function attack(attackerId, targetId) { /* targetId null = enemy hero */
+  const P = G.player, E = G.enemy;
+  const a = P.board.find(c => c.id === attackerId);
+  if (!a || !a.ready || G.over) return;
+  a.ready = false; selected = null; lastLungeId = a.id;
+  beep(180, .16, "sawtooth", .05);
+  if (targetId === null) {
+    E.hp -= a.atk; G.score += a.atk;
+    const healed = a.drain ? Math.min(a.atk, 30 - P.hp) : 0;
+    P.hp += healed;
+    log(a.name + " strikes the Moon Witch for " + a.atk + "!" + (healed ? " Drain heals you " + healed + "." : ""));
+    render(); popText("enemy-hero", null, "-" + a.atk); heroFlash("enemy-hero");
+    if (healed) popText("player-hero", null, "+" + healed, "heal");
+  } else {
+    const t = E.board.find(c => c.id === targetId);
+    if (!t) { render(); return; }
+    lastHitId = t.id;
+    const dealt = damageCreature(t, a.atk);
+    const taken = damageCreature(a, t.atk);
+    const healed = a.drain && dealt > 0 ? Math.min(dealt, 30 - P.hp) : 0;
+    P.hp += healed;
+    log(a.name + " clashes with " + t.name + " (" + a.atk + " vs " + t.atk + ")" +
+        (dealt === 0 ? " — Ward negates it!" : ".") + (taken === 0 && t.atk > 0 ? " Your Ward holds!" : ""));
+    cleanup(); render();
+    popText("enemy-board", t.id, dealt ? "-" + dealt : "WARD", dealt ? "" : "buff");
+    popText("player-board", a.id, taken ? "-" + taken : "WARD", taken ? "" : "buff");
+    if (healed) popText("player-hero", null, "+" + healed, "heal");
+  }
+  checkEnd();
+}
+function checkEnd() {
+  if (!G || G.over) return;
+  if (G.enemy.hp <= 0 || G.player.hp <= 0) {
+    G.over = true;
+    const won = G.enemy.hp <= 0 && G.player.hp > 0;
+    render();
+    setTimeout(() => {
+      document.getElementById("end-icon").textContent = won ? "🏆" : "🌑";
+      const w = document.getElementById("end-word");
+      w.textContent = won ? "VICTORY!" : "DEFEAT";
+      w.className = "result-word " + (won ? "win-word" : "loss-word");
+      document.getElementById("end-text").textContent = won
+        ? "The Moon Witch's light fades and the forge roars gold. The table is yours, Starforger!"
+        : "The Witch's moon outshines your forge this time. Shuffle up and duel again!";
+      document.getElementById("stat-score").textContent = G.score;
+      document.getElementById("stat-turns").textContent = G.turn;
+      document.getElementById("stat-life").textContent = Math.max(0, G.player.hp);
+      const conf = document.getElementById("confetti"); conf.innerHTML = "";
+      if (won) for (let i = 0; i < 46; i++) {
+        const s = document.createElement("span");
+        s.textContent = ["★", "✦", "☾", "✧"][i % 4];
+        s.style.left = Math.random() * 100 + "%";
+        s.style.fontSize = 13 + Math.random() * 22 + "px";
+        s.style.animationDuration = 2.4 + Math.random() * 2.2 + "s";
+        s.style.animationDelay = Math.random() * 0.9 + "s";
+        conf.appendChild(s);
+      }
+      document.getElementById("end-screen").classList.remove("hidden");
+      if (won) chord([659, 784, 988, 1319]); else beep(220, .4, "triangle", .08);
+    }, 700);
+  }
+}
+
+/* ---------------- enemy AI (scoring-based) ---------------- */
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function aiPlayScore(c, E, P) {
+  let s = c.cost * 2 + c.atk + c.hp;                       /* raw body + curve */
+  if (E.board.some(a => a.suit === c.suit)) s += 3.5;      /* Resonance +1/+1 */
+  if (c.guard) s += P.board.reduce((n, a) => n + a.atk, 0) >= 6 ? 4 : 2;
+  if (c.ward) s += 2;
+  if (c.drain) s += E.hp <= 16 ? 3 : 1.2;
+  if (c.rush) s += 1.6;
+  if (c.spark) s += c.spark * 2.2 + (P.hp <= c.spark ? 100 : 0); /* lethal spark first */
+  return s;
+}
+/* Score an attack option for AI creature `a`; target null = player hero. -Infinity = don't. */
+function aiAttackScore(a, target, E, P, lethal) {
+  if (!target) { /* go face */
+    let s = a.atk * 1.15;
+    if (lethal) s += 100;
+    if (P.hp <= 12) s += a.atk * 0.9;              /* press the advantage */
+    if (a.drain && E.hp <= 16) s += 3;             /* drain wants face */
+    if (P.board.some(c => c.atk >= 6)) s -= 2;     /* big threat may need answering */
+    return s;
+  }
+  const kills = !target.ward && a.atk >= target.hp;
+  const popsWard = target.ward;
+  const dies = target.atk >= a.hp && !a.ward;
+  let s = 0;
+  if (popsWard) s += a.atk <= 2 ? 3.2 : 0.4;       /* cheap ward-pop is great, big swing is wasted */
+  if (kills) s += target.atk * 1.5 + target.cost;  /* remove threat */
+  else s += a.atk * 0.55;                          /* chip damage */
+  if (target.guard) s += 1.6;                      /* opening the path has value */
+  if (dies) s -= a.atk * 1.25 + a.cost * 0.8;      /* losing the attacker hurts */
+  if (kills && !dies) s += 2.5;                    /* clean trade */
+  if (!kills && dies && target.atk < 5) s -= 4;    /* no suicide into small stuff */
+  return s;
+}
+async function enemyTurn() {
+  const P = G.player, E = G.enemy;
+  G.phase = "enemy"; selected = null;
+  E.maxEnergy = Math.min(10, E.maxEnergy + (G.turn > 1 ? 1 : 0));
+  E.energy = E.maxEnergy; E.forgeUsed = false;
+  for (const c of E.board) c.ready = true;
+  draw(E);
+  log("The Moon Witch broods over her hand…");
+  render(); checkEnd(); if (G.over) return;
+  await wait(700);
+
+  /* 1) summon: best-scored affordable card, repeat (resonance-aware) */
+  while (!G.over && E.board.length < 5) {
+    const options = E.hand.filter(c => c.cost <= E.energy)
+      .sort((x, y) => aiPlayScore(y, E, P) - aiPlayScore(x, E, P));
+    if (!options.length) break;
+    /* keep 2 energy for a lethal Forge Bolt instead of a weak summon */
+    if (P.hp === 1 && E.energy >= 2 && options[0].cost > E.energy - 2 && !options[0].spark) break;
+    const c = options[0];
+    const msg = summon(E, P, c);
+    log("The Witch summons " + msg);
+    beep(330, .12, "triangle");
+    render();
+    if (c.resonant) popText("enemy-board", c.id, "★ +1/+1", "buff");
+    if (c.spark) { popText("player-hero", null, "-" + c.spark); heroFlash("player-hero"); }
+    checkEnd();
+    await wait(680);
+  }
+  if (G.over) return;
+
+  /* 2) attacks: lethal check, then best-scoring target per creature (Guard respected) */
+  const readyAtk = E.board.filter(c => c.ready).reduce((n, c) => n + c.atk, 0);
+  const lethal = !P.board.some(c => c.guard) && readyAtk + (E.energy >= 2 ? 1 : 0) >= P.hp;
+  for (const a of [...E.board].sort((x, y) => y.atk - x.atk)) {
+    if (G.over || !a.ready || a.hp <= 0 || !E.board.includes(a)) continue;
+    const guards = P.board.filter(c => c.guard);
+    const targets = guards.length ? guards : [null, ...P.board];
+    let best = undefined, bestScore = 0.6; /* hold attack if nothing beats this bar; null target = hero */
+    for (const t of targets) {
+      const s = aiAttackScore(a, t, E, P, lethal);
+      if (s > bestScore) { bestScore = s; best = t; }
+    }
+    if (best === undefined) continue; /* no worthwhile attack — hold (e.g. won't suicide into a Guard) */
+    a.ready = false; lastLungeId = a.id;
+    beep(160, .16, "sawtooth", .05);
+    if (!best) {
+      P.hp -= a.atk;
+      const healed = a.drain ? Math.min(a.atk, 30 - E.hp) : 0;
+      E.hp += healed;
+      log(a.name + " strikes you for " + a.atk + "!" + (healed ? " Drain heals the Witch." : ""));
+      render(); popText("player-hero", null, "-" + a.atk); heroFlash("player-hero");
+      if (healed) popText("enemy-hero", null, "+" + healed, "heal");
+    } else {
+      lastHitId = best.id;
+      const dealt = damageCreature(best, a.atk);
+      const taken = damageCreature(a, best.atk);
+      const healed = a.drain && dealt > 0 ? Math.min(dealt, 30 - E.hp) : 0;
+      E.hp += healed;
+      log(a.name + " clashes with your " + best.name + "." +
+          (dealt === 0 ? " Ward negates it!" : "") + (taken === 0 && best.atk > 0 ? " Her Ward holds!" : ""));
+      cleanup(); render();
+      popText("player-board", best.id, dealt ? "-" + dealt : "WARD", dealt ? "" : "buff");
+      popText("enemy-board", a.id, taken ? "-" + taken : "WARD", taken ? "" : "buff");
+      if (healed) popText("enemy-hero", null, "+" + healed, "heal");
+    }
+    checkEnd();
+    await wait(720);
+  }
+  if (G.over) return;
+
+  /* 3) Forge Bolt with leftover energy (always if lethal) */
+  if (!E.forgeUsed && E.energy >= 2 && (P.hp === 1 || E.energy >= 4 || !E.hand.some(c => c.cost <= E.energy))) {
+    E.forgeUsed = true; E.energy -= 2; P.hp -= 1;
+    beep(880, .14, "square", .04);
+    log("⚒ The Witch's Forge Bolt strikes you for 1!");
+    render(); popText("player-hero", null, "-1"); heroFlash("player-hero");
+    checkEnd(); if (G.over) return;
+    await wait(600);
+  }
+
+  /* back to player */
+  G.turn += 1;
+  G.phase = "player";
+  P.maxEnergy = Math.min(10, P.maxEnergy + 1);
+  P.energy = P.maxEnergy; P.forgeUsed = false;
+  for (const c of P.board) c.ready = true;
+  draw(P);
+  log("Turn " + G.turn + ". Energy refilled — your move, Starforger.");
+  beep(740, .1, "triangle");
+  render(); checkEnd();
+}
+
+/* ---------------- wiring ---------------- */
+document.getElementById("end-turn").addEventListener("click", () => {
+  if (G && G.phase === "player" && !G.over) enemyTurn();
+});
+document.getElementById("forge-btn").addEventListener("click", forgeBolt);
+document.getElementById("enemy-hero").addEventListener("click", () => {
+  if (selected !== null && !G.enemy.board.some(c => c.guard)) attack(selected, null);
+});
+function restart() { document.getElementById("end-screen").classList.add("hidden"); newGame(); }
+document.getElementById("restart-btn").addEventListener("click", restart);
+document.getElementById("again-btn").addEventListener("click", restart);
+document.getElementById("start-btn").addEventListener("click", () => {
+  document.getElementById("title-screen").classList.add("hidden");
+  chord([523, 659, 784]);
+  newGame();
+});
+document.getElementById("help-btn").addEventListener("click", () =>
+  document.getElementById("help-screen").classList.remove("hidden"));
+document.getElementById("help-back").addEventListener("click", () =>
+  document.getElementById("help-screen").classList.add("hidden"));
+document.getElementById("sound-btn").addEventListener("click", e => {
+  soundOn = !soundOn;
+  e.target.textContent = soundOn ? "🔊 Sound" : "🔇 Muted";
+});
+document.addEventListener("keydown", e => {
+  if (!G || G.phase !== "player" || G.over) return;
+  if (!document.getElementById("title-screen").classList.contains("hidden")) return;
+  if (e.code === "Space") { e.preventDefault(); enemyTurn(); }
+  if (e.key === "h" || e.key === "H") forgeBolt();
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= 7 && G.player.hand[n - 1]) playCard(n - 1);
+  if (e.key === "Escape") { selected = null; render(); }
+});
+
+/* title showcase: Pyre Dragon, Wave Serpent, Eclipse Titan + live board behind overlay */
+(function init() {
+  const tc = document.getElementById("title-cards");
+  for (const idx of [14, 11, 15]) tc.appendChild(cardEl(makeCard(POOL[idx]), { mini: true }));
+  newGame();
+  /* screenshot scenes: ?shot=play|win|loss stages a real mid-game / end state with the game's
+     own cards and rules, so screenshots are honest renders (see shots.json) */
+  const shot = new URLSearchParams(location.search).get("shot");
+  if (shot === "play" || shot === "win" || shot === "loss") {
+    soundOn = false;
+    document.getElementById("title-screen").classList.add("hidden");
+    const P = G.player, E = G.enemy;
+    G.turn = 6; G.score = 17;
+    P.hp = 22; P.energy = 4; P.maxEnergy = 6;
+    E.hp = 19; E.energy = 0; E.maxEnergy = 6;
+    const put = (side, idx, ready, resonant) => {
+      const c = makeCard(POOL[idx]);
+      if (resonant) { c.atk += 1; c.hp += 1; c.maxHp += 1; c.resonant = true; }
+      c.ready = ready; side.board.push(c); return c;
+    };
+    put(P, 8, true, false);            /* Dawn Knight, Guard + Ward */
+    put(P, 2, true, true);             /* Star Pup, resonant */
+    put(P, 11, false, false);          /* Wave Serpent, just summoned */
+    put(E, 6, true, false);            /* Reef Guardian, Guard */
+    put(E, 9, true, false);            /* Night Oracle */
+    P.hand = [0, 3, 12, 14].map(i => makeCard(POOL[i]));
+    E.hand = [1, 5, 10, 13, 15].map(i => makeCard(POOL[i]));
+    log("Turn 6. Your Dawn Knight holds the line — Resonance is humming. Your move, Starforger.");
+    render();
+    if (shot === "win") { E.hp = 0; G.score = 30; checkEnd(); }
+    if (shot === "loss") { P.hp = 0; checkEnd(); }
+  }
+})();
+</script>
+</body>
+</html>
